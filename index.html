@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Matnni Ovozga Aylantirish (TTS)</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+
+        body {
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 600px;
+        }
+
+        h2 {
+            text-align: center;
+            color: #1a73e8;
+            margin-bottom: 20px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 140px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            resize: vertical;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            border-color: #1a73e8;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        label {
+            font-size: 14px;
+            color: #555;
+            font-weight: 600;
+        }
+
+        select {
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 15px;
+            background-color: #fff;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        .btn-speak {
+            background-color: #1a73e8;
+            color: white;
+        }
+
+        .btn-stop {
+            background-color: #ea4335;
+            color: white;
+        }
+
+        .info-note {
+            margin-top: 15px;
+            font-size: 13px;
+            color: #777;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Matnni Ovozga Aylantirish</h2>
+    
+    <textarea id="text" placeholder="Matnni kiriting...">Salom! Bu matnni ovozli o‘qib berish tizimi.</textarea>
+
+    <div class="controls">
+        <div class="form-group">
+            <label for="voices">Mavjud Ovozlar va Tillari:</label>
+            <select id="voices">
+                <option value="">Ovozlar izlanmoqda...</option>
+            </select>
+        </div>
+
+        <div class="btn-group">
+            <button class="btn-speak" id="speak-btn">O‘qish</button>
+            <button class="btn-stop" id="stop-btn">To‘xtatish</button>
+        </div>
+    </div>
+
+    <div class="info-note">
+        * Erkak va ayol ovozlari kompyuter/telefoningiz tizimiga bog‘liq.
+    </div>
+</div>
+
+<script>
+    const synth = window.speechSynthesis;
+    const textInput = document.getElementById('text');
+    const voiceSelect = document.getElementById('voices');
+    const speakBtn = document.getElementById('speak-btn');
+    const stopBtn = document.getElementById('stop-btn');
+
+    let voices = [];
+
+    function loadVoices() {
+        voices = synth.getVoices();
+        
+        // Agarda ovozlar hali yuklanmagan bo'lsa qayta urunib ko'radi
+        if (voices.length === 0) return;
+
+        voiceSelect.innerHTML = '';
+
+        // O‘zbek (uz), Rus (ru), Ingliz (en), Turk (tr) tillari
+        const targetLangs = ['uz', 'ru', 'en', 'tr'];
+
+        let matchedVoices = voices.filter(voice => {
+            return targetLangs.some(lang => voice.lang.toLowerCase().startsWith(lang));
+        });
+
+        // Agar ko'rsatilgan tillar bo'yicha topilmasa, barcha mavjud ovozlarni ko'rsatadi
+        if (matchedVoices.length === 0) {
+            matchedVoices = voices;
+        }
+
+        matchedVoices.forEach((voice) => {
+            const option = document.createElement('option');
+            
+            // Gender (Erkak/Ayol) belgisini aniqlashga harakat qilamiz
+            let gender = "";
+            const nameLower = voice.name.toLowerCase();
+            if (nameLower.includes('male') && !nameLower.includes('female')) {
+                gender = " [Erkak]";
+            } else if (nameLower.includes('female')) {
+                gender = " [Ayol]";
+            }
+
+            option.textContent = `${voice.name} (${voice.lang})${gender}`;
+            option.setAttribute('data-lang', voice.lang);
+            option.setAttribute('data-name', voice.name);
+            voiceSelect.appendChild(option);
+        });
+    }
+
+    // Ovozlar yuklanishini kutish (turli brauzerlar uchun)
+    loadVoices();
+    if (speechSynthesis.onvoiceschanged !== undefined) {
+        speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    // Har ehtimolga qarshi 500ms dan keyin ham tekshirish
+    setTimeout(loadVoices, 500);
+
+    // O'qish funksiyasi
+    function speak() {
+        if (synth.speaking) {
+            synth.cancel(); // Agar o'qiyotgan bo'lsa to'xtatib qayta boshlaydi
+        }
+
+        if (textInput.value.trim() !== '') {
+            const speakText = new SpeechSynthesisUtterance(textInput.value);
+            const selectedOption = voiceSelect.selectedOptions[0];
+
+            if (selectedOption && selectedOption.getAttribute('data-name')) {
+                const selectedVoiceName = selectedOption.getAttribute('data-name');
+                const selectedVoice = voices.find(v => v.name === selectedVoiceName);
+                if (selectedVoice) {
+                    speakText.voice = selectedVoice;
+                }
+            }
+
+            synth.speak(speakText);
+        }
+    }
+
+    speakBtn.addEventListener('click', speak);
+    stopBtn.addEventListener('click', () => synth.cancel());
+</script>
+
+</body>
+</html>
